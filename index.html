@@ -1,0 +1,1166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Happy Birthday, Hasini Reddy</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;1,300;1,400&family=Space+Grotesk:wght@300;400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+
+<style>
+/* ==========================================================================
+   DESIGN TOKENS
+   A midnight-indigo cosmos rather than flat black, warmed by aged rose-gold
+   and a single cool teal counter-accent so the palette isn't a one-note
+   gold-on-black default. Display type is Cormorant (romance, cinema);
+   labels/UI run on Space Grotesk (modern, precise — the "Apple minimalism"
+   counterweight to the serif's warmth).
+   ========================================================================== */
+:root{
+  --bg-void:#050712;
+  --bg-deep:#0a0e1e;
+  --bg-card: rgba(11, 15, 28, 0.55);
+  --bg-card-solid:#0c1024;
+  --border-glass: rgba(212, 175, 122, 0.16);
+  --border-glass-hi: rgba(240, 205, 150, 0.35);
+  --gold:#d4af7a;
+  --gold-bright:#f0cd96;
+  --blush:#e8a4ac;
+  --teal:#7fe0d1;
+  --ivory:#f4efe2;
+  --ink: rgba(244, 239, 226, 0.62);
+  --font-display:'Cormorant Garamond', serif;
+  --font-sans:'Space Grotesk', sans-serif;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce){
+  *{ animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; scroll-behavior:auto !important; }
+}
+
+*{ margin:0; padding:0; box-sizing:border-box; -webkit-font-smoothing:antialiased; }
+
+html,body{
+  background:var(--bg-void);
+  color:var(--ivory);
+  font-family:var(--font-sans);
+  overflow:hidden;
+  height:100vh; width:100vw;
+}
+
+::selection{ background: var(--gold); color:#100c05; }
+
+a, button, input{ font-family:inherit; }
+button:focus-visible, input:focus-visible, .nav-btn:focus-visible{
+  outline: 1px solid var(--gold-bright);
+  outline-offset: 4px;
+}
+
+/* ---- three.js canvas ---- */
+#three-bg{ position:fixed; inset:0; z-index:0; }
+
+/* ---- fine film-grain overlay for a cinematic, non-flat finish ---- */
+#grain{
+  position:fixed; inset:0; z-index:1; pointer-events:none; opacity:0.05; mix-blend-mode:overlay;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+#vignette{
+  position:fixed; inset:0; z-index:2; pointer-events:none;
+  background: radial-gradient(ellipse at center, transparent 40%, rgba(2,3,8,0.55) 100%);
+}
+
+/* ---- custom cursor ---- */
+#cur-dot{ width:6px; height:6px; background:var(--gold-bright); border-radius:50%; position:fixed; pointer-events:none; z-index:9999; transform:translate(-50%,-50%); transition: background-color .25s, transform .2s; }
+#cur-ring{ width:36px; height:36px; border:1px solid rgba(212,175,122,0.35); border-radius:50%; position:fixed; pointer-events:none; z-index:9998; transform:translate(-50%,-50%); transition: border-color .3s, transform .18s var(--ease); }
+@media (hover:none){ #cur-dot,#cur-ring{ display:none; } }
+
+/* ==========================================================================
+   MUSIC CONTROLLER
+   ========================================================================== */
+.music-controller{
+  position:fixed; bottom:28px; right:28px; z-index:1000;
+  background:var(--bg-card); border:1px solid var(--border-glass);
+  backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+  padding:10px 18px; border-radius:100px; display:flex; align-items:center; gap:14px;
+  box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+  transform: translateY(90px); opacity:0; transition: all .6s var(--ease);
+}
+.music-controller.show{ transform:translateY(0); opacity:1; }
+.music-btn{ background:none; border:none; color:var(--gold); cursor:pointer; font-size:1rem; transition: transform .3s; }
+.music-btn:hover{ transform:scale(1.12); }
+.viz{ display:flex; align-items:flex-end; gap:3px; height:14px; width:26px; }
+.viz .bar{ width:3px; height:2px; background:var(--gold); border-radius:3px; }
+.viz.playing .bar{ animation:bounce .9s ease infinite alternate; }
+.viz.playing .bar:nth-child(2){ animation-delay:.15s; }
+.viz.playing .bar:nth-child(3){ animation-delay:.3s; }
+.viz.playing .bar:nth-child(4){ animation-delay:.08s; }
+.viz.playing .bar:nth-child(5){ animation-delay:.22s; }
+@keyframes bounce{ 0%{height:2px;} 100%{height:14px;} }
+
+/* ==========================================================================
+   LOADER
+   ========================================================================== */
+#loader{
+  position:fixed; inset:0; background:#040509; z-index:2000;
+  display:flex; flex-direction:column; justify-content:center; align-items:center;
+}
+.loader-eyebrow{
+  font-family:var(--font-sans); font-size:0.68rem; letter-spacing:5px; text-transform:uppercase;
+  color:var(--teal); opacity:0; transform:translateY(10px); margin-bottom:18px;
+}
+.loader-logo{
+  font-family:var(--font-display); font-size:clamp(2.4rem,7vw,4rem); font-weight:300; letter-spacing:6px;
+  color:var(--ivory); text-shadow: 0 0 40px rgba(212,175,122,0.25);
+  opacity:0; transform:translateY(20px);
+}
+.loader-sub{
+  font-family:var(--font-sans); font-size:0.72rem; text-transform:uppercase; letter-spacing:4px;
+  color:rgba(244,239,226,0.4); margin-top:14px; opacity:0; transform:translateY(16px);
+}
+.loader-frame{ position:relative; margin-top:44px; width:180px; }
+.loader-progress-bar{ width:100%; height:1px; background:rgba(255,255,255,0.1); position:relative; overflow:hidden; }
+.loader-progress{ position:absolute; inset:0 100% 0 0; height:100%; width:0%; background:var(--gold); box-shadow:0 0 12px var(--gold); }
+.loader-pct{ position:absolute; top:14px; right:0; font-size:0.65rem; letter-spacing:2px; color:rgba(244,239,226,0.35); }
+
+.loader-action-btn{
+  margin-top:38px; padding:15px 42px; background:transparent; border:1px solid var(--gold);
+  color:var(--gold-bright); font-size:0.75rem; text-transform:uppercase; letter-spacing:3px;
+  border-radius:100px; cursor:pointer; opacity:0; transform:scale(0.92); pointer-events:none;
+  transition: all .45s var(--ease); position:relative; overflow:hidden;
+}
+.loader-action-btn::before{
+  content:''; position:absolute; inset:0; left:-100%; background:linear-gradient(90deg, transparent, rgba(255,255,255,0.12), transparent);
+  transition:left .6s;
+}
+.loader-action-btn:hover::before{ left:100%; }
+.loader-action-btn:hover{ background:var(--gold); color:#0c0a06; box-shadow:0 0 40px rgba(212,175,122,0.35); transform:scale(1.05); }
+
+/* ==========================================================================
+   STORY CONTAINER / PANELS
+   ========================================================================== */
+#story-container{ position:relative; width:100vw; height:100vh; z-index:5; display:none; }
+.panel{
+  position:absolute; inset:0; display:flex; justify-content:center; align-items:center;
+  padding: 24px; opacity:0; visibility:hidden; pointer-events:none;
+  transition: opacity 1s var(--ease), visibility 1s;
+}
+.panel.active{ opacity:1; visibility:visible; pointer-events:auto; }
+
+/* Glass card with a viewfinder-corner motif — the page's recurring signature,
+   nodding to "moments captured" for a memories-themed gift. */
+.glass-card{
+  background:var(--bg-card); border:1px solid var(--border-glass); border-radius:6px;
+  padding:56px 52px; backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px);
+  box-shadow: 0 50px 100px rgba(0,0,0,0.55);
+  max-width:640px; width:92%; text-align:center; position:relative;
+}
+.glass-card::before, .glass-card::after,
+.corner-tl, .corner-br{ content:''; position:absolute; width:22px; height:22px; opacity:0.9; transition: all .4s var(--ease); }
+.glass-card::before{ top:-1px; left:-1px; border-top:1px solid var(--gold-bright); border-left:1px solid var(--gold-bright); }
+.glass-card::after{ bottom:-1px; right:-1px; border-bottom:1px solid var(--gold-bright); border-right:1px solid var(--gold-bright); }
+
+.eyebrow{
+  font-family:var(--font-sans); font-size:0.68rem; letter-spacing:4px; text-transform:uppercase;
+  color:var(--teal); margin-bottom:18px; display:inline-flex; align-items:center; gap:10px;
+}
+.eyebrow::before{ content:''; width:24px; height:1px; background:var(--teal); }
+
+.nav-btn{
+  background:transparent; border:1px solid rgba(244,239,226,0.22); color:var(--ivory);
+  width:48px; height:48px; border-radius:50%; display:inline-flex; justify-content:center; align-items:center;
+  cursor:pointer; transition: all .35s var(--ease); margin-top:34px;
+}
+.nav-btn:hover{ border-color:var(--gold); color:var(--gold-bright); transform:scale(1.1); box-shadow:0 0 20px rgba(212,175,122,0.3); }
+
+/* ==========================================================================
+   PANEL 1 — WELCOME
+   ========================================================================== */
+.intro-title{
+  font-family:var(--font-display); font-weight:300; font-style:italic;
+  font-size:clamp(2.2rem,5.5vw,3.6rem); line-height:1.15; margin-bottom:20px; color:var(--ivory);
+}
+.intro-p{ font-size:1rem; color:var(--ink); line-height:1.85; font-weight:300; letter-spacing:0.3px; max-width:480px; margin:0 auto; }
+
+/* ==========================================================================
+   PANEL 2 — GIFT BOX
+   ========================================================================== */
+.gift-scene{ display:flex; flex-direction:column; align-items:center; }
+.gift-instruction{ font-family:var(--font-display); font-size:clamp(1.7rem,4vw,2.2rem); font-weight:400; margin-bottom:44px; color:var(--ivory); }
+.gift-hint{ margin-top:30px; font-size:0.7rem; text-transform:uppercase; letter-spacing:3px; color:rgba(244,239,226,0.4); }
+
+.gift-box-wrapper{ width:200px; height:200px; perspective:900px; cursor:pointer; position:relative; }
+.gift-box{ width:100%; height:100%; position:relative; transform-style:preserve-3d; transform:rotateX(-14deg) rotateY(38deg); transition: transform .9s cubic-bezier(0.175,0.885,0.32,1.275); animation: breathe 4s ease-in-out infinite; }
+@keyframes breathe{ 0%,100%{ transform:rotateX(-14deg) rotateY(38deg) translateY(0);} 50%{ transform:rotateX(-14deg) rotateY(38deg) translateY(-6px);} }
+.gift-box:hover{ transform:rotateX(-14deg) rotateY(58deg) scale(1.05); animation-play-state:paused; }
+.gift-box-face{ position:absolute; width:200px; height:200px; background:linear-gradient(150deg, #4a1128, #7c1e3c 55%, #9c2748); border:1px solid rgba(255,255,255,0.06); box-shadow: inset 0 0 40px rgba(0,0,0,0.35); }
+.gift-box-face::after{ content:''; position:absolute; background:linear-gradient(180deg, var(--gold-bright), var(--gold)); box-shadow:0 0 16px rgba(212,175,122,0.55); }
+.gift-box-face.front::after,.gift-box-face.back::after,.gift-box-face.left::after,.gift-box-face.right::after,.gift-box-face.top::after{ top:0; left:85px; width:30px; height:100%; }
+.gift-box-face.top::before{ content:''; position:absolute; top:85px; left:0; width:100%; height:30px; background:linear-gradient(90deg, var(--gold-bright), var(--gold)); box-shadow:0 0 16px rgba(212,175,122,0.55); }
+.front{ transform:rotateY(0deg) translateZ(100px); }
+.back{ transform:rotateY(180deg) translateZ(100px); }
+.left{ transform:rotateY(-90deg) translateZ(100px); }
+.right{ transform:rotateY(90deg) translateZ(100px); }
+.top{ transform:rotateX(90deg) translateZ(100px); transform-origin:top; transition:transform .9s; }
+.bottom{ transform:rotateX(-90deg) translateZ(100px); }
+.gift-box.opened{ animation: disperse 1s forwards .25s; }
+.gift-box.opened .top{ transform:rotateX(90deg) translateZ(100px) rotateY(-135deg); }
+@keyframes disperse{ 100%{ opacity:0; transform:scale(0.15) rotateY(340deg); pointer-events:none; } }
+
+/* ==========================================================================
+   PANEL 3 — REVEAL
+   ========================================================================== */
+.recipient-name{
+  font-family:var(--font-display); font-size:clamp(3rem,9vw,5.2rem); font-weight:300; line-height:1;
+  margin:6px 0 26px; background:linear-gradient(135deg,#ffffff,var(--blush) 45%,var(--gold-bright));
+  -webkit-background-clip:text; -webkit-text-fill-color:transparent; text-shadow:0 0 50px rgba(240,168,185,0.15);
+}
+.reveal-text{ font-size:1.08rem; line-height:1.85; color:var(--ink); font-weight:300; margin-bottom:8px; max-width:480px; margin-inline:auto; }
+
+/* ==========================================================================
+   PANEL — LETTER (typewriter reveal)
+   ========================================================================== */
+.letter-title{ font-family:var(--font-display); font-style:italic; font-weight:400; font-size:clamp(1.8rem,4.5vw,2.4rem); margin-bottom:24px; color:var(--ivory); }
+.letter-body{ display:inline; font-family:var(--font-display); font-size:1.2rem; line-height:1.9; color:var(--ink); font-weight:400; white-space:pre-wrap; max-width:480px; text-align:left; }
+.letter-cursor{ font-family:var(--font-display); font-size:1.2rem; color:var(--gold-bright); animation:blink 0.9s step-end infinite; }
+@keyframes blink{ 50%{ opacity:0; } }
+.letter-next{ display:block; margin-inline:auto; }
+
+/* ==========================================================================
+   PANEL 4 — CANDLE
+   ========================================================================== */
+.cake-container{ position:relative; width:280px; height:260px; margin:0 auto 8px; display:flex; justify-content:center; align-items:flex-end; }
+.cake{ position:absolute; width:200px; height:130px; background:linear-gradient(to top, #1a1424, #241a30); border-radius:18px 18px 8px 8px; box-shadow: inset 0 5px 15px rgba(255,255,255,0.05), 0 20px 40px rgba(0,0,0,0.5); border:1px solid rgba(255,255,255,0.06); }
+.cake-layer-frosting{ position:absolute; top:0; width:100%; height:28px; background:linear-gradient(to bottom, var(--blush), #d98b98); border-radius:18px 18px 0 0; }
+.cream-drops{ position:absolute; top:22px; width:100%; display:flex; justify-content:space-around; }
+.drop{ width:18px; height:18px; background:#d98b98; border-radius:50%; }
+.candle{ position:absolute; bottom:125px; width:11px; height:56px; background:linear-gradient(to right,#e9e0cf,#cfc4a8); border-radius:4px; left:50%; transform:translateX(-50%); z-index:10; }
+.candle-wick{ position:absolute; top:-9px; left:50%; width:2px; height:9px; background:#3a2f22; transform:translateX(-50%); }
+.candle-flame{
+  position:absolute; top:-30px; left:50%; width:15px; height:24px;
+  background:radial-gradient(circle at center, #ffe27a, #ff9d3d 55%, transparent 80%);
+  border-radius:50% 50% 20% 20%; transform:translateX(-50%); box-shadow:0 0 22px #ff9d3d, 0 0 42px #ffd37a;
+  animation:flicker .15s ease-in-out infinite alternate; transform-origin:bottom center; cursor:pointer; transition: opacity .5s, transform .5s;
+}
+@keyframes flicker{ 0%{ transform:translateX(-50%) rotate(-2deg) scaleX(0.95);} 100%{ transform:translateX(-50%) rotate(2deg) scaleX(1.05);} }
+.blow-instruction{ margin-top:20px; font-size:0.8rem; text-transform:uppercase; letter-spacing:3px; color:rgba(244,239,226,0.45); }
+
+/* ==========================================================================
+   PANEL 5 — MEMORIES
+   ========================================================================== */
+.gallery-wrapper{ display:flex; flex-direction:column; align-items:center; width:100%; }
+.gallery-title{ font-family:var(--font-display); font-size:clamp(2.2rem,5vw,2.8rem); font-weight:400; margin-bottom:36px; color:var(--ivory); }
+
+/* Timeline (memories) */
+.timeline-track{
+  display:flex; gap:20px; width:min(92vw, 900px); overflow-x:auto; scroll-snap-type:x mandatory;
+  padding:6px 6px 18px; scrollbar-width:none;
+}
+.timeline-track::-webkit-scrollbar{ display:none; }
+.memory-card{
+  flex:0 0 240px; scroll-snap-align:center; background:var(--bg-card-solid); border:1px solid var(--border-glass); border-radius:10px;
+  padding:18px; box-shadow:0 24px 50px rgba(0,0,0,0.45); position:relative;
+}
+.memory-card::before,.memory-card::after{ content:''; position:absolute; width:16px; height:16px; opacity:0.75; }
+.memory-card::before{ top:10px; left:10px; border-top:1px solid var(--gold); border-left:1px solid var(--gold); }
+.memory-card::after{ bottom:10px; right:10px; border-bottom:1px solid var(--gold); border-right:1px solid var(--gold); }
+.memory-date{ font-family:var(--font-sans); font-size:0.65rem; letter-spacing:2px; text-transform:uppercase; color:var(--teal); margin-bottom:10px; display:block; }
+.memory-image-placeholder{
+  width:100%; height:180px; border-radius:6px; display:flex; justify-content:center; align-items:center;
+  overflow:hidden; position:relative; background:linear-gradient(160deg, rgba(212,175,122,0.14), rgba(127,224,209,0.05));
+  border:1px solid rgba(255,255,255,0.05);
+}
+.memory-image-placeholder::before{ content:''; position:absolute; width:150%; height:150%; background:radial-gradient(circle, rgba(212,175,122,0.18) 0%, transparent 60%); animation:float-g 9s infinite linear; }
+@keyframes float-g{ 0%{ transform:translate(-20%,-20%) rotate(0deg);} 100%{ transform:translate(-20%,-20%) rotate(360deg);} }
+.memory-image-placeholder i{ font-size:2rem; color:rgba(244,239,226,0.25); position:relative; z-index:2; }
+.memory-photo{ position:relative; z-index:2; width:100%; height:100%; object-fit:cover; border-radius:5px; display:none; }
+.memory-image-placeholder.has-photo .memory-photo{ display:block; }
+.memory-image-placeholder.has-photo i{ display:none; }
+.memory-image-placeholder.has-photo::before{ opacity:0.4; }
+.memory-text{ margin-top:14px; font-family:var(--font-display); font-size:1.3rem; font-weight:400; color:var(--gold-bright); text-align:left; }
+.memory-desc{ margin-top:5px; font-size:0.78rem; color:var(--ink); text-align:left; font-weight:300; line-height:1.5; }
+.timeline-dots{ display:flex; gap:7px; margin-top:6px; }
+.timeline-dots .dot{ width:6px; height:6px; border-radius:50%; background:rgba(244,239,226,0.2); transition: background .3s, transform .3s; }
+.timeline-dots .dot.active{ background:var(--gold-bright); transform:scale(1.3); }
+.timeline-nav{ display:flex; align-items:center; gap:18px; margin-top:20px; }
+.nav-btn.small{ width:38px; height:38px; margin-top:0; }
+.gallery-instructions{ margin-top:22px; font-size:0.72rem; letter-spacing:2px; text-transform:uppercase; color:rgba(244,239,226,0.35); }
+
+/* Reasons flip-card wall */
+.reasons-grid{ display:grid; grid-template-columns:repeat(auto-fit, minmax(150px,1fr)); gap:16px; width:min(92vw, 760px); }
+.reason-card{ perspective:1000px; height:150px; cursor:pointer; }
+.reason-card-inner{ position:relative; width:100%; height:100%; transition:transform .7s var(--ease); transform-style:preserve-3d; }
+.reason-card.flipped .reason-card-inner{ transform:rotateY(180deg); }
+.reason-face{
+  position:absolute; inset:0; backface-visibility:hidden; border-radius:10px; border:1px solid var(--border-glass);
+  display:flex; flex-direction:column; align-items:center; justify-content:center; padding:14px; text-align:center;
+}
+.reason-front{ background:var(--bg-card-solid); }
+.reason-front .reason-num{ font-family:var(--font-display); font-size:2rem; color:var(--gold); opacity:0.6; }
+.reason-front .reason-hint{ margin-top:6px; font-size:0.62rem; letter-spacing:2px; text-transform:uppercase; color:rgba(244,239,226,0.35); }
+.reason-back{ background:linear-gradient(150deg, rgba(212,175,122,0.16), rgba(232,164,172,0.12)); transform:rotateY(180deg); }
+.reason-back p{ font-family:var(--font-display); font-size:1.02rem; line-height:1.5; color:var(--ivory); font-style:italic; }
+
+/* ==========================================================================
+   PANEL 6 — WISHES
+   ========================================================================== */
+.wish-title{ font-family:var(--font-display); font-size:clamp(2rem,4.5vw,2.5rem); font-weight:400; margin-bottom:14px; color:var(--ivory); }
+.wish-description{ font-size:0.95rem; color:var(--ink); margin-bottom:26px; line-height:1.7; font-weight:300; }
+.wish-form{ display:flex; flex-direction:column; gap:14px; }
+.wish-input{ width:100%; background:rgba(0,0,0,0.28); border:1px solid rgba(255,255,255,0.1); border-radius:4px; padding:15px 18px; color:var(--ivory); font-size:0.95rem; outline:none; transition:all .3s; }
+.wish-input:focus{ border-color:var(--gold); box-shadow:0 0 18px rgba(212,175,122,0.2); }
+.send-wish-btn{ background:linear-gradient(135deg,var(--gold-bright),var(--gold)); color:#181008; border:none; padding:15px 30px; border-radius:100px; font-weight:600; font-size:0.8rem; text-transform:uppercase; letter-spacing:2px; cursor:pointer; transition:all .3s; }
+.send-wish-btn:hover{ transform:scale(1.02); box-shadow:0 12px 24px rgba(212,175,122,0.3); }
+.floating-wish{ position:fixed; color:var(--gold-bright); font-family:var(--font-display); font-style:italic; font-size:1.15rem; pointer-events:none; text-shadow:0 0 12px rgba(212,175,122,0.7); z-index:50; }
+
+/* ==========================================================================
+   PANEL 7 — FINALE
+   ========================================================================== */
+.finale-card{ text-align:center; }
+.finale-icon{ font-size:2.6rem; color:var(--blush); margin-bottom:22px; animation:float-heart 3s infinite ease-in-out; }
+@keyframes float-heart{ 0%,100%{ transform:translateY(0) scale(1);} 50%{ transform:translateY(-14px) scale(1.08);} }
+.finale-title{ font-family:var(--font-display); font-size:clamp(2.6rem,6vw,3.8rem); font-weight:300; margin-bottom:18px; color:var(--ivory); }
+.finale-message{ font-size:1.1rem; line-height:1.85; color:var(--ink); font-weight:300; margin-bottom:30px; max-width:480px; margin-inline:auto; }
+.finale-icon{ cursor:pointer; }
+.finale-secret{ font-family:var(--font-display); font-style:italic; font-size:1rem; color:var(--gold-bright); min-height:1.4em; margin-bottom:16px; opacity:0; transition:opacity .6s var(--ease); }
+.finale-secret.show{ opacity:1; }
+.restart-btn{ background:transparent; border:1px solid rgba(244,239,226,0.2); color:rgba(244,239,226,0.6); padding:12px 30px; border-radius:100px; font-size:0.75rem; letter-spacing:2px; text-transform:uppercase; cursor:pointer; transition:all .3s; }
+.restart-btn:hover{ border-color:var(--gold-bright); color:var(--gold-bright); }
+
+/* Skip link for keyboard users to reach controls quickly */
+.sr-only{ position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0); }
+
+@media (max-width:768px){
+  .glass-card{ padding:38px 24px; }
+  .cake-container{ width:240px; }
+  .memory-card{ flex-basis:210px; }
+  .reasons-grid{ grid-template-columns:repeat(2,1fr); }
+  .music-controller{ bottom:18px; right:18px; padding:8px 14px; }
+}
+</style>
+</head>
+<body>
+
+<canvas id="three-bg" aria-hidden="true"></canvas>
+<div id="grain" aria-hidden="true"></div>
+<div id="vignette" aria-hidden="true"></div>
+<div id="cur-dot"></div>
+<div id="cur-ring"></div>
+
+<!--
+  HOW TO ADD YOUR OWN MUSIC
+  Replace the src="" below with your song:
+  - Local file next to this HTML file:  src="music/your-song.mp3"
+  - Hosted online:                       src="https://example.com/your-song.mp3"
+  Keep type="audio/mpeg" for .mp3 files (use "audio/wav" or "audio/ogg" for those formats).
+-->
+<audio id="bg-music" loop>
+  <source src="assets/song.mp3" type="audio/mpeg">
+</audio>
+
+<div class="music-controller" id="musicController">
+  <button class="music-btn" id="playPauseBtn" aria-label="Play or pause music"><i class="fa-solid fa-play"></i></button>
+  <div class="viz" id="visualizer" aria-hidden="true"><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div></div>
+  <button class="music-btn" id="volumeBtn" aria-label="Mute or unmute"><i class="fa-solid fa-volume-high"></i></button>
+</div>
+
+<div id="loader">
+  <div class="loader-eyebrow">A Gift, Composed In Light</div>
+  <div class="loader-logo">Hasini Reddy</div>
+  <div class="loader-sub">Please put on your headphones</div>
+  <div class="loader-frame">
+    <div class="loader-progress-bar"><div class="loader-progress" id="loaderProgress"></div></div>
+    <div class="loader-pct" id="loaderPct">0%</div>
+  </div>
+  <button class="loader-action-btn" id="loaderBtn">Enter the Magic</button>
+</div>
+
+<div id="story-container">
+
+  <div class="panel active" id="panel-welcome">
+    <div class="glass-card">
+      <span class="eyebrow">Chapter One</span>
+      <h1 class="intro-title">Welcome to your own small universe.</h1>
+      <p class="intro-p">Not a webpage — a place built star by star, just for tonight, just for you.</p>
+      <button class="nav-btn" onclick="nextPanel('panel-gift')" aria-label="Continue"><i class="fa-solid fa-arrow-right"></i></button>
+    </div>
+  </div>
+
+  <div class="panel" id="panel-gift">
+    <div class="gift-scene">
+      <h2 class="gift-instruction">Something is waiting inside.</h2>
+      <div class="gift-box-wrapper" id="giftBoxWrapper" role="button" tabindex="0" aria-label="Open the gift box">
+        <div class="gift-box" id="giftBox">
+          <div class="gift-box-face front"></div>
+          <div class="gift-box-face back"></div>
+          <div class="gift-box-face left"></div>
+          <div class="gift-box-face right"></div>
+          <div class="gift-box-face top"></div>
+          <div class="gift-box-face bottom"></div>
+        </div>
+      </div>
+      <p class="gift-hint">Click the box</p>
+    </div>
+  </div>
+
+  <div class="panel" id="panel-reveal">
+    <div class="glass-card">
+      <span class="eyebrow">Chapter One</span>
+      <h1 class="recipient-name">Hasini Reddy</h1>
+      <p class="reveal-text">May this year hold everything you've quietly hoped for — and a little magic you didn't expect.</p>
+      <button class="nav-btn" onclick="nextPanel('panel-letter')" aria-label="Continue"><i class="fa-solid fa-arrow-right"></i></button>
+    </div>
+  </div>
+
+  <div class="panel" id="panel-letter">
+    <div class="glass-card">
+      <span class="eyebrow">Chapter Two — A Letter</span>
+      <h1 class="letter-title">Something I Don't Say Often</h1>
+      <!--
+        HOW TO EDIT THIS LETTER
+        Change the text inside the LETTER_TEXT variable near the top of the
+        <script> section further down. It types itself out automatically.
+      -->
+      <p class="letter-body" id="letterBody"></p><span class="letter-cursor" id="letterCursor">|</span>
+      <button class="nav-btn letter-next" id="letterNextBtn" style="display:none;" onclick="nextPanel('panel-candle')" aria-label="Continue"><i class="fa-solid fa-arrow-right"></i></button>
+    </div>
+  </div>
+
+  <div class="panel" id="panel-candle">
+    <div class="glass-card">
+      <span class="eyebrow">Chapter Three — Make A Wish</span>
+      <div class="cake-container">
+        <div class="cake">
+          <div class="cake-layer-frosting"></div>
+          <div class="cream-drops"><div class="drop"></div><div class="drop"></div><div class="drop"></div><div class="drop"></div><div class="drop"></div></div>
+        </div>
+        <div class="candle"><div class="candle-wick"></div><div class="candle-flame" id="candleFlame" role="button" tabindex="0" aria-label="Blow out the candle"></div></div>
+      </div>
+      <div class="blow-instruction" id="blowText">Click the flame to make a wish</div>
+      <button class="nav-btn" id="candleNextBtn" style="display:none;" onclick="nextPanel('panel-memories')" aria-label="Continue"><i class="fa-solid fa-arrow-right"></i></button>
+    </div>
+  </div>
+
+  <div class="panel" id="panel-memories">
+    <div class="gallery-wrapper">
+      <span class="eyebrow">Chapter Four — A Timeline</span>
+      <h1 class="gallery-title">Moments, In Order</h1>
+      <!--
+        HOW TO ADD YOUR OWN PHOTOS
+        Scroll down to the MEMORIES array near the top of the <script> section.
+        Add one entry per photo: { date, photo, title, desc }. The timeline
+        below is built automatically from that list — no HTML editing needed.
+      -->
+      <div class="timeline-track" id="timelineTrack"></div>
+      <div class="timeline-dots" id="timelineDots"></div>
+      <p class="gallery-instructions">Swipe or use the arrows to move through time</p>
+      <div class="timeline-nav">
+        <button class="nav-btn small" id="timelinePrev" aria-label="Previous memory"><i class="fa-solid fa-arrow-left"></i></button>
+        <button class="nav-btn" onclick="nextPanel('panel-reasons')" aria-label="Continue"><i class="fa-solid fa-arrow-right"></i></button>
+        <button class="nav-btn small" id="timelineNext" aria-label="Next memory"><i class="fa-solid fa-arrow-right"></i></button>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel" id="panel-reasons">
+    <div class="gallery-wrapper">
+      <span class="eyebrow">Chapter Five — A Wall</span>
+      <h1 class="gallery-title">A Few Reasons, Among Many</h1>
+      <!--
+        HOW TO EDIT THESE
+        Scroll down to the REASONS array near the top of the <script> section
+        and change the text. Add or remove lines freely — the grid adjusts.
+      -->
+      <div class="reasons-grid" id="reasonsGrid"></div>
+      <p class="gallery-instructions">Tap a card to flip it</p>
+      <button class="nav-btn" onclick="nextPanel('panel-wishes')" aria-label="Continue"><i class="fa-solid fa-arrow-right"></i></button>
+    </div>
+  </div>
+
+  <div class="panel" id="panel-wishes">
+    <div class="glass-card">
+      <span class="eyebrow">Chapter Six — A Wish</span>
+      <h1 class="wish-title">Leave A Wish</h1>
+      <p class="wish-description">Write something quietly hopeful, and send it up into the sky above.</p>
+      <div class="wish-form">
+        <label for="wishInput" class="sr-only">Your wish</label>
+        <input type="text" class="wish-input" id="wishInput" placeholder="Write your heartfelt wish..." autocomplete="off">
+        <button class="send-wish-btn" id="sendWishBtn">Release into the Stars</button>
+      </div>
+      <button class="nav-btn" onclick="nextPanel('panel-finale')" aria-label="Continue"><i class="fa-solid fa-arrow-right"></i></button>
+    </div>
+  </div>
+
+  <div class="panel" id="panel-finale">
+    <div class="glass-card finale-card">
+      <div class="finale-icon" id="finaleHeart" aria-hidden="true"><i class="fa-solid fa-heart"></i></div>
+      <h1 class="finale-title">Here's To You</h1>
+      <p class="finale-message">Hasini Reddy — may your days stay bright, your heart stay full, and your dreams stay infinite. Happy birthday.</p>
+      <p class="finale-secret" id="finaleSecret"></p>
+      <button class="restart-btn" onclick="restartJourney()">Begin the Story Again</button>
+    </div>
+  </div>
+
+</div>
+
+<script>
+/* ============================================================================
+   THREE.JS COSMOS — background starfield, aurora shader plane, foreground
+   fireflies, mouse parallax camera, shooting stars, and celebratory particle
+   bursts triggered by the story's key beats.
+   ============================================================================ */
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ============================================================================
+   CONTENT CONFIG — edit the text and photo paths below to personalize things.
+   No other HTML editing needed; the letter, timeline, and reasons wall are
+   all generated from this block.
+   ============================================================================ */
+const LETTER_TEXT = "Hasini, we were never really the two who talked much back in school — a few words here and there, nothing deep. But you were always one of the good ones, the kind of person things just felt a little steadier around, even without saying much. I don't usually put this stuff into words, so take it as a big deal that I'm writing it now. Happy birthday. Hope this year is a genuinely good one for you.";
+
+// Add as many entries as you like — the timeline scrolls to fit them all.
+const MEMORIES = [
+  { date: 'A Day I Remember', photo: 'assets/memory1.png', title: 'The Laughter', desc: 'Endless memories written in joyful moments.' },
+  { date: 'Somewhere, Sometime', photo: 'assets/memory2.png', title: 'The Dreams', desc: 'Chasing starlight and building the future.' },
+  { date: 'One Of Many', photo: 'assets/memory3.png', title: 'The Journey', desc: 'Growing, glowing, and creating beauty.' }
+  // , { date: 'March 2025', photo: 'assets/memory4.png', title: 'A New Title', desc: 'A short caption for this moment.' }
+];
+
+// Add or remove lines freely — the flip-card grid adjusts automatically.
+const REASONS = [
+  "You make ordinary moments feel special without even trying.",
+  "Your laugh is genuinely one of my favorite sounds.",
+  "You care about people quietly, without needing credit for it.",
+  "You're braver than you give yourself credit for.",
+  "You notice the little things most people miss.",
+  "Being around you just feels easy."
+];
+
+const canvas3d = document.getElementById('three-bg');
+const renderer = new THREE.WebGLRenderer({ canvas: canvas3d, alpha: true, antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.1, 1000);
+camera.position.set(0, 0, 60);
+
+// --- soft glow sprite texture, generated on a canvas (fakes bloom cheaply) ---
+function makeGlowTexture(){
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(64,64,0,64,64,64);
+  g.addColorStop(0,'rgba(255,255,255,1)');
+  g.addColorStop(0.4,'rgba(255,255,255,0.5)');
+  g.addColorStop(1,'rgba(255,255,255,0)');
+  ctx.fillStyle = g; ctx.fillRect(0,0,128,128);
+  return new THREE.CanvasTexture(c);
+}
+const glowTex = makeGlowTexture();
+
+// --- starfield (deep layer) ---
+const STAR_COUNT = reducedMotion ? 260 : 650;
+const starGeo = new THREE.BufferGeometry();
+const starPos = new Float32Array(STAR_COUNT * 3);
+const starCol = new Float32Array(STAR_COUNT * 3);
+const palette = [
+  new THREE.Color(0xf4efe2), new THREE.Color(0xd4af7a), new THREE.Color(0xe8a4ac), new THREE.Color(0x7fe0d1)
+];
+for (let i = 0; i < STAR_COUNT; i++){
+  starPos[i*3]   = (Math.random()-0.5) * 260;
+  starPos[i*3+1] = (Math.random()-0.5) * 160;
+  starPos[i*3+2] = (Math.random()-0.5) * 220 - 40;
+  const c = palette[Math.floor(Math.random()*palette.length)];
+  starCol[i*3] = c.r; starCol[i*3+1] = c.g; starCol[i*3+2] = c.b;
+}
+starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+starGeo.setAttribute('color', new THREE.BufferAttribute(starCol, 3));
+const starMat = new THREE.PointsMaterial({
+  size: 1.6, map: glowTex, transparent: true, depthWrite: false,
+  blending: THREE.AdditiveBlending, vertexColors: true, opacity: 0.85
+});
+const starField = new THREE.Points(starGeo, starMat);
+scene.add(starField);
+
+// --- fireflies / magic dust (foreground layer, own drift) ---
+const DUST_COUNT = reducedMotion ? 30 : 70;
+const dustGeo = new THREE.BufferGeometry();
+const dustPos = new Float32Array(DUST_COUNT * 3);
+const dustSeeds = [];
+for (let i = 0; i < DUST_COUNT; i++){
+  dustPos[i*3]   = (Math.random()-0.5) * 90;
+  dustPos[i*3+1] = (Math.random()-0.5) * 55;
+  dustPos[i*3+2] = (Math.random()-0.5) * 30 + 10;
+  dustSeeds.push({ speed: 0.2 + Math.random()*0.4, offset: Math.random()*100, amp: 2 + Math.random()*3 });
+}
+dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
+const dustMat = new THREE.PointsMaterial({
+  size: 2.4, map: glowTex, transparent: true, depthWrite: false,
+  blending: THREE.AdditiveBlending, color: 0xd4af7a, opacity: 0.55
+});
+const dust = new THREE.Points(dustGeo, dustMat);
+scene.add(dust);
+
+// --- aurora plane, cheap animated-gradient shader (no external textures) ---
+const auroraGeo = new THREE.PlaneGeometry(320, 160, 1, 1);
+const auroraMat = new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  uniforms: { uTime: { value: 0 } },
+  vertexShader: `
+    varying vec2 vUv;
+    void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }
+  `,
+  fragmentShader: `
+    varying vec2 vUv;
+    uniform float uTime;
+    void main(){
+      float t = uTime * 0.05;
+      float wave1 = sin((vUv.x * 3.0) + t * 2.0) * 0.5 + 0.5;
+      float wave2 = sin((vUv.x * 5.0) - t * 1.3 + vUv.y * 2.0) * 0.5 + 0.5;
+      vec3 col = mix(vec3(0.20,0.09,0.16), vec3(0.10,0.55,0.50), wave1 * 0.5);
+      col = mix(col, vec3(0.65,0.45,0.30), wave2 * 0.25);
+      float edgeFade = smoothstep(0.0, 0.35, vUv.y) * smoothstep(1.0, 0.65, vUv.y);
+      float alpha = edgeFade * 0.16;
+      gl_FragColor = vec4(col, alpha);
+    }
+  `
+});
+const aurora = new THREE.Mesh(auroraGeo, auroraMat);
+aurora.position.set(0, 10, -90);
+scene.add(aurora);
+
+// --- mouse parallax camera ---
+let mouseNX = 0, mouseNY = 0, camTX = 0, camTY = 0;
+window.addEventListener('mousemove', (e) => {
+  mouseNX = (e.clientX / window.innerWidth) * 2 - 1;
+  mouseNY = (e.clientY / window.innerHeight) * 2 - 1;
+});
+
+// --- shooting stars ---
+function spawnShootingStar(){
+  if (reducedMotion) return;
+  const startX = (Math.random()-0.5) * 140;
+  const startY = 40 + Math.random()*30;
+  const z = -30 - Math.random()*40;
+  const len = 14 + Math.random()*10;
+  const geo = new THREE.BufferGeometry().setFromPoints([
+    new THREE.Vector3(startX, startY, z),
+    new THREE.Vector3(startX, startY, z)
+  ]);
+  const mat = new THREE.LineBasicMaterial({ color: 0xf4efe2, transparent: true, opacity: 0.9 });
+  const line = new THREE.Line(geo, mat);
+  scene.add(line);
+  const obj = { x: startX, y: startY, progress: 0 };
+  gsap.to(obj, {
+    progress: 1, duration: 1.1, ease: 'power1.in',
+    onUpdate: () => {
+      const endX = startX - len * obj.progress * 3;
+      const endY = startY - len * obj.progress;
+      const headX = startX - len * obj.progress * 3 - 6;
+      const headY = startY - len * obj.progress - 2;
+      const pos = line.geometry.attributes.position;
+      pos.setXYZ(0, headX, headY, z);
+      pos.setXYZ(1, endX, endY, z);
+      pos.needsUpdate = true;
+      mat.opacity = 0.9 * (1 - obj.progress);
+    },
+    onComplete: () => { scene.remove(line); geo.dispose(); mat.dispose(); }
+  });
+}
+if (!reducedMotion) setInterval(spawnShootingStar, 3800);
+
+// --- celebratory particle bursts (gift open / candle blow / wish sent) ---
+function screenToWorld(x, y, z){
+  const vec = new THREE.Vector3((x / window.innerWidth) * 2 - 1, -(y / window.innerHeight) * 2 + 1, 0.5);
+  vec.unproject(camera);
+  const dir = vec.sub(camera.position).normalize();
+  const distance = (z - camera.position.z) / dir.z;
+  return camera.position.clone().add(dir.multiplyScalar(distance));
+}
+function triggerBurst(screenX, screenY, hexColors){
+  const origin = screenToWorld(screenX, screenY, 0);
+  const count = reducedMotion ? 20 : 55;
+  const geo = new THREE.BufferGeometry();
+  const pos = new Float32Array(count * 3);
+  const col = new Float32Array(count * 3);
+  const velocities = [];
+  for (let i = 0; i < count; i++){
+    pos[i*3] = origin.x; pos[i*3+1] = origin.y; pos[i*3+2] = origin.z;
+    const c = new THREE.Color(hexColors[Math.floor(Math.random()*hexColors.length)]);
+    col[i*3] = c.r; col[i*3+1] = c.g; col[i*3+2] = c.b;
+    const angle = Math.random() * Math.PI * 2;
+    const speed = 0.15 + Math.random() * 0.5;
+    velocities.push({
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed + 0.15,
+      vz: (Math.random()-0.5) * 0.3
+    });
+  }
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  const mat = new THREE.PointsMaterial({
+    size: 1.8, map: glowTex, transparent: true, depthWrite: false,
+    blending: THREE.AdditiveBlending, vertexColors: true, opacity: 1
+  });
+  const burst = new THREE.Points(geo, mat);
+  scene.add(burst);
+  const state = { t: 0 };
+  gsap.to(state, {
+    t: 1, duration: 1.6, ease: 'power2.out',
+    onUpdate: () => {
+      const arr = geo.attributes.position.array;
+      for (let i = 0; i < count; i++){
+        arr[i*3]   += velocities[i].vx;
+        arr[i*3+1] += velocities[i].vy - state.t * 0.02;
+        arr[i*3+2] += velocities[i].vz;
+      }
+      geo.attributes.position.needsUpdate = true;
+      mat.opacity = 1 - state.t;
+    },
+    onComplete: () => { scene.remove(burst); geo.dispose(); mat.dispose(); }
+  });
+}
+
+// --- signature moment: a heart constellation drawn in stars for the finale ---
+let constellationGroup = null;
+function buildConstellation(){
+  if (constellationGroup) return;
+  const pts = [];
+  const N = 40;
+  for (let i = 0; i < N; i++){
+    const t = (i / N) * Math.PI * 2;
+    const x = 16 * Math.pow(Math.sin(t), 3);
+    const y = 13 * Math.cos(t) - 5 * Math.cos(2*t) - 2 * Math.cos(3*t) - Math.cos(4*t);
+    pts.push(new THREE.Vector3(x * 1.1, y * 1.1 + 4, -18));
+  }
+  const group = new THREE.Group();
+
+  const starGeo2 = new THREE.BufferGeometry().setFromPoints(pts);
+  const starMat2 = new THREE.PointsMaterial({ size: 2.6, map: glowTex, color: 0xf0cd96, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
+  const starsMesh = new THREE.Points(starGeo2, starMat2);
+  group.add(starsMesh);
+
+  const lineGeo = new THREE.BufferGeometry().setFromPoints(pts.concat([pts[0]]));
+  const lineMat = new THREE.LineBasicMaterial({ color: 0xe8a4ac, transparent: true, opacity: 0 });
+  const lineMesh = new THREE.Line(lineGeo, lineMat);
+  group.add(lineMesh);
+
+  scene.add(group);
+  constellationGroup = { group, starMat2, lineMat };
+  gsap.to(starMat2, { opacity: 0.95, duration: 2, ease: 'power2.out' });
+  gsap.to(lineMat, { opacity: 0.35, duration: 2.4, delay: 0.3, ease: 'power2.out' });
+}
+
+// --- render loop ---
+const clock = new THREE.Clock();
+function animate(){
+  requestAnimationFrame(animate);
+  const t = clock.getElapsedTime();
+
+  camTX += (mouseNX * 6 - camTX) * 0.03;
+  camTY += (-mouseNY * 4 - camTY) * 0.03;
+  camera.position.x = camTX;
+  camera.position.y = camTY;
+  camera.lookAt(0, 0, 0);
+
+  if (!reducedMotion){
+    starField.rotation.y = t * 0.006;
+    const arr = dust.geometry.attributes.position.array;
+    for (let i = 0; i < DUST_COUNT; i++){
+      arr[i*3+1] += Math.sin(t * dustSeeds[i].speed + dustSeeds[i].offset) * 0.006;
+      arr[i*3]   += Math.cos(t * dustSeeds[i].speed * 0.7 + dustSeeds[i].offset) * 0.005;
+    }
+    dust.geometry.attributes.position.needsUpdate = true;
+    auroraMat.uniforms.uTime.value = t;
+    if (constellationGroup) constellationGroup.group.rotation.z = Math.sin(t * 0.05) * 0.02;
+  }
+
+  renderer.render(scene, camera);
+}
+animate();
+
+window.addEventListener('resize', () => {
+  camera.aspect = window.innerWidth / window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+/* ============================================================================
+   AUDIO
+   ============================================================================ */
+const audio = document.getElementById('bg-music');
+const playPauseBtn = document.getElementById('playPauseBtn');
+const volumeBtn = document.getElementById('volumeBtn');
+const visualizer = document.getElementById('visualizer');
+const musicController = document.getElementById('musicController');
+let isPlaying = false, isMuted = false;
+
+function toggleMusic(){
+  if (isPlaying){
+    audio.pause();
+    playPauseBtn.innerHTML = '<i class="fa-solid fa-play"></i>';
+    visualizer.classList.remove('playing');
+  } else {
+    audio.play().catch(()=>{});
+    playPauseBtn.innerHTML = '<i class="fa-solid fa-pause"></i>';
+    visualizer.classList.add('playing');
+  }
+  isPlaying = !isPlaying;
+}
+function toggleMute(){
+  if (isMuted){ audio.volume = 1.0; volumeBtn.innerHTML = '<i class="fa-solid fa-volume-high"></i>'; }
+  else { audio.volume = 0.0; volumeBtn.innerHTML = '<i class="fa-solid fa-volume-xmark"></i>'; }
+  isMuted = !isMuted;
+}
+playPauseBtn.addEventListener('click', toggleMusic);
+volumeBtn.addEventListener('click', toggleMute);
+
+/* ============================================================================
+   CUSTOM CURSOR
+   ============================================================================ */
+const curDot = document.getElementById('cur-dot');
+const curRing = document.getElementById('cur-ring');
+let mx = 0, my = 0, rx = 0, ry = 0;
+window.addEventListener('mousemove', (e) => {
+  mx = e.clientX; my = e.clientY;
+  curDot.style.left = mx + 'px'; curDot.style.top = my + 'px';
+});
+(function tickCursor(){
+  rx += (mx - rx) * 0.15; ry += (my - ry) * 0.15;
+  curRing.style.left = rx + 'px'; curRing.style.top = ry + 'px';
+  requestAnimationFrame(tickCursor);
+})();
+function bindCursorHover(el){
+  el.addEventListener('mouseenter', () => {
+    curDot.style.transform = 'translate(-50%,-50%) scale(2.2)';
+    curRing.style.transform = 'translate(-50%,-50%) scale(1.5)';
+    curRing.style.borderColor = 'var(--blush)';
+  });
+  el.addEventListener('mouseleave', () => {
+    curDot.style.transform = 'translate(-50%,-50%) scale(1)';
+    curRing.style.transform = 'translate(-50%,-50%) scale(1)';
+    curRing.style.borderColor = 'rgba(212,175,122,0.35)';
+  });
+}
+document.querySelectorAll('button, .gift-box-wrapper, .candle-flame, .memory-card').forEach(bindCursorHover);
+
+/* ============================================================================
+   LOADER
+   ============================================================================ */
+window.addEventListener('DOMContentLoaded', () => {
+  buildTimeline();
+  buildReasons();
+
+  let prog = 0;
+  const progressEl = document.getElementById('loaderProgress');
+  const pctEl = document.getElementById('loaderPct');
+  const interval = setInterval(() => {
+    prog += Math.random() * 9;
+    if (prog >= 100){ prog = 100; clearInterval(interval); revealLoaderButton(); }
+    progressEl.style.width = prog + '%';
+    pctEl.textContent = Math.floor(prog) + '%';
+  }, 90);
+});
+
+function revealLoaderButton(){
+  gsap.to('.loader-eyebrow', { opacity: 1, y: 0, duration: 1, ease: 'power4.out' });
+  gsap.to('.loader-logo', { opacity: 1, y: 0, duration: 1.2, delay: 0.15, ease: 'power4.out' });
+  gsap.to('.loader-sub', { opacity: 1, y: 0, duration: 1.2, delay: 0.35, ease: 'power4.out' });
+  gsap.to('.loader-action-btn', {
+    opacity: 1, scale: 1, duration: 1, delay: 0.6, ease: 'back.out(1.7)',
+    onComplete: () => { document.getElementById('loaderBtn').style.pointerEvents = 'auto'; }
+  });
+}
+
+document.getElementById('loaderBtn').addEventListener('click', () => {
+  toggleMusic();
+  gsap.to('#loader', {
+    opacity: 0, duration: 1.4, ease: 'power4.inOut',
+    onComplete: () => {
+      document.getElementById('loader').style.display = 'none';
+      document.getElementById('story-container').style.display = 'block';
+      musicController.classList.add('show');
+      document.getElementById('panel-welcome').classList.add('active');
+      gsap.from('#panel-welcome .glass-card', { opacity: 0, y: 40, duration: 1.4, ease: 'power4.out' });
+    }
+  });
+});
+
+/* ============================================================================
+   PANEL NAVIGATION
+   ============================================================================ */
+function nextPanel(nextId){
+  const current = document.querySelector('.panel.active');
+  const target = document.getElementById(nextId);
+  if (!target) return;
+  gsap.to(current, {
+    opacity: 0, y: -24, duration: 0.7, ease: 'power3.inOut',
+    onComplete: () => {
+      current.classList.remove('active');
+      current.style.transform = '';
+      target.classList.add('active');
+      gsap.fromTo(target, { opacity: 0, y: 40 }, { opacity: 1, y: 0, duration: 0.9, ease: 'power3.out' });
+      if (nextId === 'panel-letter') typeLetter();
+      if (nextId === 'panel-candle') setupBlowoutInteraction();
+      if (nextId === 'panel-finale') buildConstellation();
+    }
+  });
+}
+
+/* ============================================================================
+   GIFT BOX
+   ============================================================================ */
+const giftBox = document.getElementById('giftBox');
+const giftWrapper = document.getElementById('giftBoxWrapper');
+function openGift(){
+  if (giftBox.classList.contains('opened')) return;
+  giftBox.classList.add('opened');
+  const rect = giftWrapper.getBoundingClientRect();
+  triggerBurst(rect.left + rect.width/2, rect.top + rect.height/2, [0xd4af7a, 0xe8a4ac, 0xf4efe2, 0x7fe0d1]);
+  setTimeout(() => nextPanel('panel-reveal'), 1100);
+}
+giftWrapper.addEventListener('click', openGift);
+giftWrapper.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); openGift(); } });
+
+/* ============================================================================
+   CANDLE BLOWOUT
+   ============================================================================ */
+let candleBound = false;
+function setupBlowoutInteraction(){
+  if (candleBound) return;
+  candleBound = true;
+  const flame = document.getElementById('candleFlame');
+  const text = document.getElementById('blowText');
+  const nextBtn = document.getElementById('candleNextBtn');
+  function blow(){
+    if (flame.style.display === 'none') return;
+    gsap.to(flame, {
+      opacity: 0, scale: 0, duration: 0.8, ease: 'power2.out',
+      onComplete: () => {
+        flame.style.display = 'none';
+        text.innerHTML = 'Wishes are infinite. Sparkles released! ✨';
+        text.style.color = 'var(--gold-bright)';
+        triggerBurst(window.innerWidth/2, window.innerHeight/2 - 100, [0xd4af7a, 0xe8a4ac, 0xf4efe2, 0x7fe0d1]);
+        gsap.fromTo(nextBtn, { opacity: 0, scale: 0.8 }, { opacity: 1, scale: 1, display: 'inline-flex', duration: 0.5, ease: 'back.out' });
+      }
+    });
+  }
+  flame.addEventListener('click', blow);
+  flame.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); blow(); } });
+}
+
+/* ============================================================================
+   TIMELINE (MEMORIES) — built from the MEMORIES config array above
+   ============================================================================ */
+const timelineTrack = document.getElementById('timelineTrack');
+const timelineDots = document.getElementById('timelineDots');
+let timelineIndex = 0;
+
+function buildTimeline(){
+  timelineTrack.innerHTML = '';
+  timelineDots.innerHTML = '';
+  MEMORIES.forEach((m, i) => {
+    const card = document.createElement('div');
+    card.className = 'memory-card';
+    card.innerHTML = `
+      <span class="memory-date">${m.date || ''}</span>
+      <div class="memory-image-placeholder" data-photo="${m.photo || ''}">
+        <img class="memory-photo" alt="${m.title || 'A memory'}">
+        <i class="fa-regular fa-image"></i>
+      </div>
+      <h2 class="memory-text">${m.title || ''}</h2>
+      <p class="memory-desc">${m.desc || ''}</p>
+    `;
+    timelineTrack.appendChild(card);
+    bindCursorHover(card);
+
+    const dot = document.createElement('div');
+    dot.className = 'dot' + (i === 0 ? ' active' : '');
+    timelineDots.appendChild(dot);
+  });
+
+  timelineTrack.querySelectorAll('.memory-image-placeholder').forEach((el) => {
+    const photo = el.dataset.photo && el.dataset.photo.trim();
+    if (!photo) return;
+    const img = el.querySelector('.memory-photo');
+    img.onload = () => el.classList.add('has-photo');
+    img.onerror = () => console.warn('Could not load photo:', photo);
+    img.src = photo;
+  });
+}
+
+function updateActiveDot(){
+  const cards = Array.from(timelineTrack.children);
+  const trackRect = timelineTrack.getBoundingClientRect();
+  let closest = 0, closestDist = Infinity;
+  cards.forEach((c, i) => {
+    const r = c.getBoundingClientRect();
+    const dist = Math.abs((r.left + r.width / 2) - (trackRect.left + trackRect.width / 2));
+    if (dist < closestDist){ closestDist = dist; closest = i; }
+  });
+  timelineIndex = closest;
+  timelineDots.querySelectorAll('.dot').forEach((d, i) => d.classList.toggle('active', i === closest));
+}
+let timelineScrollTimer;
+timelineTrack.addEventListener('scroll', () => {
+  clearTimeout(timelineScrollTimer);
+  timelineScrollTimer = setTimeout(updateActiveDot, 80);
+});
+function scrollTimeline(dir){
+  const cards = Array.from(timelineTrack.children);
+  if (!cards.length) return;
+  const next = Math.max(0, Math.min(cards.length - 1, timelineIndex + dir));
+  cards[next].scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+}
+document.getElementById('timelinePrev').addEventListener('click', () => scrollTimeline(-1));
+document.getElementById('timelineNext').addEventListener('click', () => scrollTimeline(1));
+
+/* ============================================================================
+   REASONS FLIP-CARD WALL — built from the REASONS config array above
+   ============================================================================ */
+function buildReasons(){
+  const grid = document.getElementById('reasonsGrid');
+  grid.innerHTML = '';
+  REASONS.forEach((text, i) => {
+    const card = document.createElement('div');
+    card.className = 'reason-card';
+    card.innerHTML = `
+      <div class="reason-card-inner">
+        <div class="reason-face reason-front">
+          <span class="reason-num">${String(i + 1).padStart(2, '0')}</span>
+          <span class="reason-hint">Tap to reveal</span>
+        </div>
+        <div class="reason-face reason-back"><p>${text}</p></div>
+      </div>
+    `;
+    card.addEventListener('click', () => card.classList.toggle('flipped'));
+    bindCursorHover(card);
+    grid.appendChild(card);
+  });
+}
+
+/* ============================================================================
+   LETTER TYPEWRITER — types out LETTER_TEXT one character at a time
+   ============================================================================ */
+let letterTyped = false;
+function typeLetter(){
+  if (letterTyped) return;
+  letterTyped = true;
+  const body = document.getElementById('letterBody');
+  const cursorEl = document.getElementById('letterCursor');
+  const nextBtn = document.getElementById('letterNextBtn');
+  if (reducedMotion){
+    body.textContent = LETTER_TEXT;
+    cursorEl.style.display = 'none';
+    nextBtn.style.display = 'inline-flex';
+    nextBtn.style.opacity = 1;
+    return;
+  }
+  let i = 0;
+  const interval = setInterval(() => {
+    body.textContent += LETTER_TEXT[i];
+    i++;
+    if (i >= LETTER_TEXT.length){
+      clearInterval(interval);
+      cursorEl.style.display = 'none';
+      gsap.fromTo(nextBtn, { opacity: 0, scale: 0.85 }, { opacity: 1, scale: 1, display: 'inline-flex', duration: 0.5, ease: 'back.out' });
+    }
+  }, 28);
+}
+
+/* ============================================================================
+   WISH WALL
+   ============================================================================ */
+const sendWishBtn = document.getElementById('sendWishBtn');
+const wishInput = document.getElementById('wishInput');
+function sendWish(){
+  const val = wishInput.value.trim();
+  if (!val) return;
+  const el = document.createElement('div');
+  el.classList.add('floating-wish');
+  el.innerText = val;
+  el.style.left = (window.innerWidth/2 - 100 + (Math.random()-0.5) * 150) + 'px';
+  el.style.top = (window.innerHeight/2 + 50) + 'px';
+  document.body.appendChild(el);
+  gsap.to(el, {
+    y: -window.innerHeight - 200, x: `+=${(Math.random()-0.5) * 200}`, opacity: 0, duration: 6, ease: 'power1.out',
+    onComplete: () => el.remove()
+  });
+  const rect = sendWishBtn.getBoundingClientRect();
+  triggerBurst(rect.left + rect.width/2, rect.top + rect.height/2, [0xd4af7a, 0xf4efe2]);
+  wishInput.value = '';
+  wishInput.blur();
+}
+sendWishBtn.addEventListener('click', sendWish);
+wishInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') sendWish(); });
+
+/* ============================================================================
+   FINALE CONFETTI on arrival
+   ============================================================================ */
+const finalePanelObserverTarget = document.getElementById('panel-finale');
+const finaleObserver = new MutationObserver(() => {
+  if (finalePanelObserverTarget.classList.contains('active')){
+    triggerBurst(window.innerWidth/2, window.innerHeight/2, [0xd4af7a, 0xe8a4ac, 0xf4efe2, 0x7fe0d1]);
+  }
+});
+finaleObserver.observe(finalePanelObserverTarget, { attributes: true, attributeFilter: ['class'] });
+
+/* ============================================================================
+   FINALE EASTER EGG — tap the heart a few times for a hidden message
+   ============================================================================ */
+const finaleHeart = document.getElementById('finaleHeart');
+const finaleSecret = document.getElementById('finaleSecret');
+let heartClicks = 0;
+const secretMessages = [
+  'psst — keep tapping...',
+  'one more...',
+  'okay, one true thing: you are loved more than you know. 💛'
+];
+finaleHeart.addEventListener('click', () => {
+  heartClicks++;
+  finaleSecret.textContent = secretMessages[Math.min(heartClicks - 1, secretMessages.length - 1)];
+  finaleSecret.classList.add('show');
+  const rect = finaleHeart.getBoundingClientRect();
+  triggerBurst(rect.left + rect.width / 2, rect.top + rect.height / 2, [0xe8a4ac, 0xd4af7a]);
+  if (heartClicks === secretMessages.length){
+    triggerBurst(window.innerWidth / 2, window.innerHeight / 2, [0xd4af7a, 0xe8a4ac, 0xf4efe2, 0x7fe0d1]);
+  }
+});
+
+/* ============================================================================
+   RESTART
+   ============================================================================ */
+function restartJourney(){
+  timelineTrack.scrollTo({ left: 0 });
+  timelineIndex = 0;
+  timelineDots.querySelectorAll('.dot').forEach((d, i) => d.classList.toggle('active', i === 0));
+
+  document.querySelectorAll('.reason-card.flipped').forEach(c => c.classList.remove('flipped'));
+
+  letterTyped = false;
+  document.getElementById('letterBody').textContent = '';
+  document.getElementById('letterCursor').style.display = 'inline';
+  document.getElementById('letterNextBtn').style.display = 'none';
+
+  heartClicks = 0;
+  finaleSecret.textContent = '';
+  finaleSecret.classList.remove('show');
+
+  const flame = document.getElementById('candleFlame');
+  flame.style.display = 'block'; flame.style.opacity = '1'; flame.style.transform = 'translateX(-50%)';
+  document.getElementById('blowText').innerHTML = 'Click the flame to make a wish';
+  document.getElementById('blowText').style.color = 'rgba(244,239,226,0.45)';
+  document.getElementById('candleNextBtn').style.display = 'none';
+
+  giftBox.classList.remove('opened');
+  giftBox.style.opacity = '1';
+  giftBox.style.transform = 'rotateX(-14deg) rotateY(38deg)';
+
+  nextPanel('panel-welcome');
+}
+</script>
+</body>
+</html>
